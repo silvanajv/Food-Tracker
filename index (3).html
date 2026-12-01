@@ -1,0 +1,1045 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Food Tracker</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥕</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ===================== Tokens ===================== */
+    :root {
+      --paper: #ffffff;
+      --ink: #33294a;
+      --ink-soft: #776c8f;
+      --line: #ece6f7;
+
+      --lilac: #b79cf0;
+      --lilac-tint: #f5f0fe;
+      --lilac-deep: #6e4fc9;
+
+      --pink: #f8bfd7;
+      --pink-tint: #fdeef5;
+      --pink-deep: #a93d72;
+
+      --sky: #b8dcf8;
+      --sky-tint: #ebf5fe;
+      --sky-deep: #2c679c;
+
+      --peach: #f5b07a;
+      --rose: #ee7f9f;
+      --rose-deep: #b4294f;
+
+      --font-display: "Fredoka", "Nunito", system-ui, sans-serif;
+      --font-body: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    /* ===================== Base ===================== */
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 400 16px/1.5 var(--font-body);
+    }
+    h1, h2 { font-family: var(--font-display); font-weight: 600; margin: 0; }
+    h1 { font-size: 28px; line-height: 1.1; }
+    h2 { font-size: 21px; line-height: 1.2; margin-bottom: 14px; }
+    p { margin: 0; }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 3px solid var(--lilac-deep); outline-offset: 2px; }
+
+    .muted { color: var(--ink-soft); font-size: 15px; }
+    .error { color: var(--rose-deep); font-size: 15px; font-weight: 600; min-height: 0; }
+    .error:empty { display: none; }
+
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: max(20px, env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom));
+    }
+
+    /* ===================== Header ===================== */
+    .top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .top .muted { margin-top: 4px; }
+
+    .ghost {
+      border: 0;
+      background: transparent;
+      color: var(--ink-soft);
+      font-weight: 600;
+      font-size: 15px;
+      padding: 10px 12px;
+      border-radius: 12px;
+    }
+    .ghost:hover { background: var(--lilac-tint); color: var(--ink); }
+
+    /* ===================== Botones y campos ===================== */
+    .primary {
+      width: 100%;
+      min-height: 58px;
+      border: 0;
+      border-radius: 20px;
+      background: var(--lilac);
+      color: var(--ink);
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 19px;
+      transition: transform .12s ease, background-color .2s ease;
+    }
+    .primary:hover { background: #a98bec; }
+    .primary:active { transform: scale(.98); }
+    .primary:disabled { opacity: .6; cursor: progress; }
+
+    .field { display: grid; gap: 6px; font-size: 14px; font-weight: 700; color: var(--ink-soft); }
+    .field input, .code-input {
+      width: 100%;
+      min-height: 52px;
+      padding: 12px 14px;
+      border: 2px solid var(--line);
+      border-radius: 14px;
+      background: var(--paper);
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .field input:focus, .code-input:focus { border-color: var(--lilac); outline: none; box-shadow: 0 0 0 4px var(--lilac-tint); }
+    .field input::placeholder { color: #b7aecb; font-weight: 400; }
+
+    .check { display: flex; align-items: center; gap: 10px; font-size: 15px; min-height: 44px; }
+    .check input { width: 22px; height: 22px; accent-color: var(--lilac-deep); margin: 0; }
+
+    .banner { margin-bottom: 16px; padding: 12px 16px; border-radius: 16px; background: var(--pink-tint); }
+
+    /* ===================== Ventana del código ===================== */
+    .code-dialog {
+      width: min(400px, calc(100% - 40px));
+      padding: 26px 22px 22px;
+      border: 0;
+      border-radius: 28px;
+      background: var(--paper);
+      color: var(--ink);
+    }
+    .code-dialog::backdrop { background: rgba(51, 41, 74, .35); }
+    .code-dialog form { display: grid; gap: 14px; }
+    .code-dialog h2 { margin: 0; }
+    .code-input { font-size: 22px; letter-spacing: .15em; text-align: center; }
+    .dialog-actions { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; }
+
+    /* ===================== Resumen del día ===================== */
+    .summary { margin-bottom: 32px; }
+
+    .plate { position: relative; width: min(260px, 72vw); aspect-ratio: 1; margin: 4px auto 12px; }
+    .plate svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .plate-rim { fill: none; stroke: var(--lilac-tint); stroke-width: 16; }
+    .plate-dish { fill: #fbf9ff; stroke: var(--line); stroke-width: 2; }
+    .plate-fill {
+      fill: none;
+      stroke: var(--lilac);
+      stroke-width: 16;
+      stroke-linecap: round;
+      transition: stroke-dashoffset .7s cubic-bezier(.3, .7, .3, 1), stroke .3s ease;
+    }
+    .plate[data-status="warn"] .plate-fill { stroke: var(--peach); }
+    .plate[data-status="over"] .plate-fill { stroke: var(--rose); }
+
+    .plate-center {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      text-align: center;
+    }
+    .kcal-big { font-family: var(--font-display); font-weight: 600; font-size: 56px; line-height: 1; letter-spacing: -.01em; }
+    .plate-center .muted { margin-top: 6px; }
+
+    .status {
+      text-align: center;
+      font-weight: 700;
+      font-size: 17px;
+      margin-bottom: 20px;
+    }
+    .status[data-status="warn"] { color: #a35a1c; }
+    .status[data-status="over"] { color: var(--rose-deep); }
+
+    .macros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .macro {
+      display: grid;
+      gap: 2px;
+      padding: 16px;
+      border-radius: 22px;
+    }
+    .macro-protein { background: var(--sky-tint); }
+    .macro-carbs { background: var(--pink-tint); }
+    .macro-name { font-weight: 700; font-size: 15px; }
+    .macro-goal { font-size: 13px; font-weight: 700; margin-top: 6px; }
+    .macro-protein :is(.macro-name, .macro-goal) { color: var(--sky-deep); }
+    .macro-carbs :is(.macro-name, .macro-goal) { color: var(--pink-deep); }
+    .macro-value { font-family: var(--font-display); font-weight: 600; font-size: 32px; line-height: 1.15; }
+    .macro-value small { font-size: 18px; font-weight: 500; margin-left: 2px; }
+    .macro .muted { font-size: 14px; }
+    .macro-fat {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px 12px;
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: var(--lilac-tint);
+    }
+    .macro-fat .macro-name { color: var(--lilac-deep); }
+    .macro-fat-value { font-family: var(--font-display); font-weight: 600; font-size: 22px; }
+    .macro-fat-value small { font-size: 15px; font-weight: 500; margin-left: 1px; }
+    .macro-fat .muted { font-size: 14px; margin-left: 6px; font-family: var(--font-body); font-weight: 400; }
+
+    /* ===================== Agregar comida ===================== */
+    .add { margin-bottom: 32px; }
+
+    .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
+    .chip-wrap { position: relative; }
+    .chip {
+      width: 100%;
+      min-height: 96px;
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      gap: 2px;
+      padding: 10px 6px;
+      border: 2px solid transparent;
+      border-radius: 18px;
+      background: var(--lilac-tint);
+      text-align: center;
+      transition: transform .12s ease, border-color .2s ease, background-color .2s ease;
+    }
+    .chip:active { transform: scale(.96); }
+    .chip[aria-pressed="true"] { border-color: var(--lilac); background: #ebe2fd; }
+    .chip-emoji { font-size: 28px; line-height: 1.1; }
+    .chip-name { font-weight: 700; font-size: 14px; line-height: 1.2; }
+    .chip-portion { font-size: 12px; color: var(--ink-soft); line-height: 1.2; }
+    .chip-custom { background: var(--pink-tint); }
+    .chip-custom[aria-pressed="true"] { border-color: var(--pink); background: #fbe0ec; }
+    .chip-other { background: var(--paper); border: 2px dashed var(--lilac); }
+    .chip-remove {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 28px;
+      height: 28px;
+      border: 2px solid var(--paper);
+      border-radius: 50%;
+      background: var(--pink);
+      color: var(--pink-deep);
+      font-weight: 700;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .form { display: grid; gap: 14px; }
+    .per-portion { display: grid; gap: 8px; }
+    .per-portion .muted { font-size: 14px; }
+    .macro-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .macro-inputs .field input { text-align: center; }
+
+    .qty { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .qty-label { font-weight: 700; }
+    .stepper { display: flex; align-items: center; gap: 6px; background: var(--lilac-tint); border-radius: 18px; padding: 4px; }
+    .stepper button {
+      width: 48px;
+      height: 48px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--paper);
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .stepper button:disabled { opacity: .4; cursor: default; }
+    .stepper output { min-width: 48px; text-align: center; font-family: var(--font-display); font-weight: 600; font-size: 22px; }
+
+    .preview { font-size: 15px; color: var(--ink-soft); text-align: center; }
+    .preview strong { color: var(--ink); }
+
+    /* ===================== Registros de hoy ===================== */
+    .entries { list-style: none; margin: 0; padding: 0; }
+    .entry {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 2px 12px;
+      align-items: center;
+      padding: 14px 0;
+      border-bottom: 2px solid var(--line);
+    }
+    .entry:last-child { border-bottom: 0; }
+    .entry-name { font-weight: 700; overflow-wrap: anywhere; }
+    .entry-kcal { font-family: var(--font-display); font-weight: 600; font-size: 18px; text-align: right; white-space: nowrap; }
+    .entry-meta { font-size: 14px; color: var(--ink-soft); }
+    .entry-delete {
+      justify-self: end;
+      border: 0;
+      background: transparent;
+      color: var(--ink-soft);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 6px 10px;
+      margin-right: -10px;
+      border-radius: 10px;
+    }
+    .entry-delete[data-confirm="true"] { background: var(--pink-tint); color: var(--rose-deep); }
+    .empty { padding: 18px; border-radius: 18px; background: #fbf9ff; text-align: center; }
+
+    /* ===================== Aviso flotante ===================== */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      transform: translate(-50%, 20px);
+      max-width: calc(100% - 40px);
+      padding: 12px 18px;
+      border-radius: 16px;
+      background: var(--ink);
+      color: #fff;
+      font-weight: 600;
+      font-size: 15px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .toast.is-error { background: var(--rose-deep); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <div>
+        <h1>Food Tracker</h1>
+        <p class="muted" id="today-label"></p>
+      </div>
+      <button type="button" class="ghost" id="lock-btn" hidden>Bloquear</button>
+    </header>
+
+    <p class="error banner" id="banner" role="alert"></p>
+
+    <div id="app-view">
+      <section class="summary" aria-label="Resumen del día">
+        <div class="plate" id="plate" data-status="ok" role="progressbar" aria-label="Calorías del día"
+             aria-valuemin="0" aria-valuemax="1600" aria-valuenow="0">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="plate-rim" cx="100" cy="100" r="88"></circle>
+            <circle class="plate-dish" cx="100" cy="100" r="70"></circle>
+            <circle class="plate-fill" id="ring" cx="100" cy="100" r="88"></circle>
+          </svg>
+          <div class="plate-center">
+            <span class="kcal-big" id="kcal-eaten">0</span>
+            <span class="muted">de <span id="kcal-goal">1,600</span> kcal</span>
+          </div>
+        </div>
+        <p class="status" id="kcal-status" aria-live="polite"></p>
+
+        <div class="macros">
+          <div class="macro macro-protein">
+            <span class="macro-name">Proteína</span>
+            <span class="macro-value"><span id="protein-total">0</span><small>g</small></span>
+            <span class="muted" id="protein-share">Sin registros</span>
+            <span class="macro-goal">↑ Meta: subir</span>
+          </div>
+          <div class="macro macro-carbs">
+            <span class="macro-name">Carbohidratos</span>
+            <span class="macro-value"><span id="carbs-total">0</span><small>g</small></span>
+            <span class="muted" id="carbs-share">Sin registros</span>
+            <span class="macro-goal">↓ Meta: bajar</span>
+          </div>
+          <div class="macro-fat">
+            <span class="macro-name">Grasas</span>
+            <span class="macro-fat-value"><span id="fat-total">0</span><small>g</small><span class="muted" id="fat-share"></span></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="add" aria-labelledby="add-title">
+        <h2 id="add-title">Agregar comida</h2>
+        <div class="chips" id="chips"></div>
+
+        <form class="form" id="food-form" novalidate>
+          <label class="field">Alimento
+            <input id="f-name" type="text" maxlength="50" autocomplete="off" placeholder="Ej. Lentejas">
+          </label>
+
+          <div class="per-portion">
+            <p class="muted">Por porción</p>
+            <div class="macro-inputs">
+              <label class="field">Calorías
+                <input id="f-kcal" type="number" inputmode="decimal" min="0" step="any" placeholder="0">
+              </label>
+              <label class="field">Proteína (g)
+                <input id="f-protein" type="number" inputmode="decimal" min="0" step="any" placeholder="0">
+              </label>
+              <label class="field">Carbohidratos (g)
+                <input id="f-carbs" type="number" inputmode="decimal" min="0" step="any" placeholder="0">
+              </label>
+              <label class="field">Grasas (g)
+                <input id="f-fat" type="number" inputmode="decimal" min="0" step="any" placeholder="0">
+              </label>
+            </div>
+          </div>
+
+          <div class="qty">
+            <span class="qty-label" id="qty-label">Porciones</span>
+            <div class="stepper" role="group" aria-labelledby="qty-label">
+              <button type="button" id="qty-minus" aria-label="Quitar media porción">−</button>
+              <output id="qty" aria-live="polite">1</output>
+              <button type="button" id="qty-plus" aria-label="Agregar media porción">+</button>
+            </div>
+          </div>
+
+          <label class="check" id="save-to-list-wrap" hidden>
+            <input type="checkbox" id="save-to-list" checked> Añadir a mis alimentos
+          </label>
+
+          <p class="preview" id="preview" aria-live="polite"></p>
+          <p class="error" id="form-error" role="alert"></p>
+          <button type="submit" class="primary" id="save-btn">Guardar</button>
+        </form>
+      </section>
+
+      <section aria-labelledby="log-title">
+        <h2 id="log-title">Hoy</h2>
+        <ul class="entries" id="entries"></ul>
+        <p class="empty muted" id="empty">Todavía no hay registros hoy. Elige un alimento para empezar.</p>
+      </section>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <!-- ============ Código de acceso (solo para guardar o borrar) ============ -->
+  <dialog class="code-dialog" id="code-dialog" aria-labelledby="code-title">
+    <form id="code-form" novalidate>
+      <h2 id="code-title">Código de acceso</h2>
+      <p class="muted">Lo necesitas para guardar o borrar registros.</p>
+      <input class="code-input" id="code-input" type="password" autocomplete="current-password" aria-label="Código de acceso" autofocus>
+      <label class="check"><input type="checkbox" id="remember" checked> Recordar en este dispositivo</label>
+      <p class="error" id="code-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="ghost" id="code-cancel">Cancelar</button>
+        <button type="submit" class="primary" id="unlock-btn">Desbloquear</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+  'use strict';
+
+  /* ===================================================================
+   * CONFIGURACIÓN — lo único que necesitas editar
+   * =================================================================== */
+  const CONFIG = {
+    // Pega aquí la URL de tu Web App (termina en /exec)
+    API_URL: 'PEGA_AQUI_LA_URL_DE_TU_WEB_APP',
+    KCAL_GOAL: 1600,
+    WARN_RATIO: 0.85,       // a partir del 85 % de la meta el plato se pone durazno
+    MAX_CUSTOM_FOODS: 12,
+    MAX_VALUE: 5000,        // debe coincidir con MAX_VALUE en Código.gs
+  };
+
+  // Valores aproximados por porción. Ajústalos a tus marcas si quieres.
+  const FOODS = [
+    { emoji: '🥚', name: 'Huevo',            portion: '1 pieza',    kcal: 72,  protein: 6.3,  carbs: 0.4, fat: 4.8 },
+    { emoji: '🥕', name: 'Zanahoria',        portion: '1 mediana',  kcal: 25,  protein: 0.6,  carbs: 6,   fat: 0.1 },
+    { emoji: '🍞', name: 'Pan de caja',      portion: '1 rebanada', kcal: 70,  protein: 2.5,  carbs: 13,  fat: 0.9 },
+    { emoji: '🥣', name: 'Yogurt natural',   portion: '150 g',      kcal: 92,  protein: 5.2,  carbs: 7,   fat: 4.9 },
+    { emoji: '🍎', name: 'Manzana',          portion: '1 mediana',  kcal: 95,  protein: 0.5,  carbs: 25,  fat: 0.3 },
+    { emoji: '🍌', name: 'Plátano',          portion: '1 mediano',  kcal: 105, protein: 1.3,  carbs: 27,  fat: 0.4 },
+    { emoji: '🍚', name: 'Arroz cocido',     portion: '1 taza',     kcal: 205, protein: 4.3,  carbs: 45,  fat: 0.4 },
+    { emoji: '🥢', name: 'Tofu firme',       portion: '100 g',      kcal: 144, protein: 17.3, carbs: 2.8, fat: 8.7 },
+    { emoji: '🫘', name: 'Proteína de soya', portion: '30 g seca',  kcal: 100, protein: 15,   carbs: 9,   fat: 0.5 },
+    { emoji: '🥛', name: 'Leche de soya',    portion: '1 taza',     kcal: 80,  protein: 7,    carbs: 4,   fat: 4 },
+  ];
+
+  /* ===================================================================
+   * Estado y utilidades
+   * =================================================================== */
+  const STORAGE_KEYS = { code: 'foodtracker.code', custom: 'foodtracker.customFoods' };
+  const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const RING_LENGTH = 2 * Math.PI * 88;
+  const QTY_STEP = 0.5, QTY_MIN = 0.5, QTY_MAX = 20;
+  // Campos numéricos del formulario, en el orden en que se validan.
+  const NUTRIENTS = [
+    { key: 'kcal', label: 'Calorías' },
+    { key: 'protein', label: 'Proteína' },
+    { key: 'carbs', label: 'Carbohidratos' },
+    { key: 'fat', label: 'Grasas' },
+  ];
+
+  const state = {
+    code: '',
+    entries: [],
+    loaded: false,
+    customFoods: [],
+    selectedName: null,
+    qty: 1,
+    busy: false,
+    pending: null,   // acción en espera mientras se pide el código
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    todayLabel: $('today-label'), lockBtn: $('lock-btn'), banner: $('banner'),
+    plate: $('plate'), ring: $('ring'),
+    kcalEaten: $('kcal-eaten'), kcalGoal: $('kcal-goal'), kcalStatus: $('kcal-status'),
+    proteinTotal: $('protein-total'), proteinShare: $('protein-share'),
+    carbsTotal: $('carbs-total'), carbsShare: $('carbs-share'),
+    fatTotal: $('fat-total'), fatShare: $('fat-share'),
+    chips: $('chips'), form: $('food-form'), name: $('f-name'),
+    inputs: { kcal: $('f-kcal'), protein: $('f-protein'), carbs: $('f-carbs'), fat: $('f-fat') },
+    qty: $('qty'), qtyMinus: $('qty-minus'), qtyPlus: $('qty-plus'),
+    saveToListWrap: $('save-to-list-wrap'), saveToList: $('save-to-list'),
+    preview: $('preview'), formError: $('form-error'), saveBtn: $('save-btn'),
+    entries: $('entries'), empty: $('empty'), toast: $('toast'),
+    codeDialog: $('code-dialog'), codeForm: $('code-form'), codeInput: $('code-input'),
+    remember: $('remember'), codeError: $('code-error'), codeCancel: $('code-cancel'), unlockBtn: $('unlock-btn'),
+  };
+
+  const numberFmt = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });
+  const intFmt = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
+  const round1 = (n) => Math.round(n * 10) / 10;
+  const normalize = (s) => s.trim().toLocaleLowerCase('es');
+  // Espacios que no se cortan: "grasas 4.8 g" nunca se parte en dos líneas.
+  const macroText = (label, grams) => `${label}\u00A0${numberFmt.format(grams)}\u00A0g`;
+
+  // localStorage puede fallar (modo privado, etc.): nunca debe romper la app.
+  const store = {
+    get(key, fallback) {
+      try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); }
+      catch { return fallback; }
+    },
+    set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* sin almacenamiento */ } },
+    remove(key) { try { localStorage.removeItem(key); } catch { /* sin almacenamiento */ } },
+  };
+
+  function h(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    Object.entries(props).forEach(([k, v]) => {
+      if (k === 'className') node.className = v;
+      else if (k === 'dataset') Object.assign(node.dataset, v);
+      else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v);
+    });
+    // textContent (no innerHTML): los nombres nunca se interpretan como HTML.
+    children.flat().forEach((c) => node.append(c instanceof Node ? c : document.createTextNode(String(c))));
+    return node;
+  }
+
+  let toastTimer;
+  function toast(message, isError = false) {
+    el.toast.textContent = message;
+    el.toast.classList.toggle('is-error', isError);
+    el.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2600);
+  }
+
+  function setBusy(button, busy, busyText) {
+    state.busy = busy;
+    button.disabled = busy;
+    if (busy) { button.dataset.label = button.textContent; button.textContent = busyText; }
+    else if (button.dataset.label) { button.textContent = button.dataset.label; }
+  }
+
+  /* ===================================================================
+   * Conexión con Google Apps Script
+   * =================================================================== */
+  class ApiError extends Error {
+    constructor(message, code) { super(message); this.code = code; }
+  }
+
+  const isApiConfigured = () => /^https:\/\/script\.google\.com\/.+\/exec$/.test(CONFIG.API_URL);
+
+  async function api(action, extra = {}, code = state.code) {
+    let res;
+    try {
+      // text/plain evita la petición previa de CORS que Apps Script no acepta.
+      res = await fetch(CONFIG.API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, code, tz: TZ, ...extra }),
+      });
+    } catch {
+      throw new ApiError('No hay conexión con el servidor. Revisa tu internet.', 'NETWORK');
+    }
+
+    let data;
+    try { data = await res.json(); }
+    catch { throw new ApiError('El servidor respondió algo inesperado. Revisa la URL del Web App.', 'NETWORK'); }
+
+    if (!data.ok) throw new ApiError(data.error || 'No se pudo completar la acción.', data.code);
+    return data;
+  }
+
+  /* ===================================================================
+   * Código de acceso: solo se pide para guardar o borrar
+   * =================================================================== */
+
+  /**
+   * Ejecuta una acción que habla con el servidor.
+   * needsCode: si no hay código guardado, lo pide antes de intentar.
+   * Si el servidor rechaza el código, lo vuelve a pedir y reintenta la acción.
+   */
+  async function run(action, { needsCode = true, errorTarget = null, quiet = false } = {}) {
+    const options = { needsCode, errorTarget, quiet };
+    if (needsCode && !state.code) { askForCode(action, options); return; }
+    try {
+      await action();
+    } catch (err) {
+      if (err.code === 'UNAUTHORIZED') {
+        const hadCode = Boolean(state.code);
+        forgetCode();
+        askForCode(action, options, hadCode ? 'El código guardado ya no funciona. Escríbelo de nuevo.' : '');
+      } else if (!quiet) {
+        if (errorTarget) errorTarget.textContent = err.message;
+        else toast(err.message, true);
+      }
+    }
+  }
+
+  function askForCode(action, options, message = '') {
+    state.pending = { action, options };
+    el.codeError.textContent = message;
+    el.codeInput.value = '';
+    if (!el.codeDialog.open) el.codeDialog.showModal();
+    el.codeInput.focus();
+  }
+
+  async function onCodeSubmit(event) {
+    event.preventDefault();
+    if (state.busy) return;
+    const code = el.codeInput.value.trim();
+    if (!code) { el.codeError.textContent = 'Escribe tu código de acceso.'; return; }
+
+    el.codeError.textContent = '';
+    setBusy(el.unlockBtn, true, 'Revisando…');
+    let ok = false;
+    try {
+      await api('verify', {}, code);
+      ok = true;
+    } catch (err) {
+      el.codeError.textContent = err.message;
+    } finally {
+      setBusy(el.unlockBtn, false);
+    }
+    if (!ok) return;
+
+    state.code = code;
+    if (el.remember.checked) store.set(STORAGE_KEYS.code, code);
+    else store.remove(STORAGE_KEYS.code);
+    updateLockButton();
+
+    // Retoma lo que estabas haciendo (guardar o borrar).
+    const next = state.pending;
+    state.pending = null;
+    el.codeDialog.close();
+    if (next) run(next.action, next.options);
+  }
+
+  function onCodeDialogClose() {
+    // Cerrar sin desbloquear cancela la acción pendiente.
+    if (state.pending) {
+      state.pending = null;
+      renderEntries();
+    }
+  }
+
+  function forgetCode() {
+    state.code = '';
+    store.remove(STORAGE_KEYS.code);
+    updateLockButton();
+  }
+
+  function updateLockButton() {
+    el.lockBtn.hidden = !state.code;
+  }
+
+  /* ===================================================================
+   * Lista de alimentos
+   * =================================================================== */
+  function allFoods() {
+    return [...FOODS, ...state.customFoods];
+  }
+
+  function findFood(name) {
+    const key = normalize(name);
+    return allFoods().find((f) => normalize(f.name) === key) || null;
+  }
+
+  function selectFood(food) {
+    state.selectedName = food.name;
+    state.qty = 1;
+    el.name.value = food.name;
+    NUTRIENTS.forEach(({ key }) => { el.inputs[key].value = food[key]; });
+    el.formError.textContent = '';
+    renderChips();
+    updateFormExtras();
+    // En celular el formulario queda debajo de la lista: lo acercamos.
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.saveBtn.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
+  }
+
+  function resetForm() {
+    state.selectedName = null;
+    state.qty = 1;
+    el.form.reset();
+    el.saveToList.checked = true;
+    el.formError.textContent = '';
+    renderChips();
+    updateFormExtras();
+  }
+
+  function startCustomFood() {
+    resetForm();
+    el.name.focus();
+  }
+
+  function toCustomFood(f) {
+    return {
+      emoji: '🌸', name: String(f.name).slice(0, 50), portion: 'Mi porción',
+      kcal: Number(f.kcal) || 0, protein: Number(f.protein) || 0,
+      carbs: Number(f.carbs) || 0, fat: Number(f.fat) || 0,
+    };
+  }
+
+  function saveCustomFoods() {
+    store.set(STORAGE_KEYS.custom, state.customFoods.map(({ name, kcal, protein, carbs, fat }) => ({ name, kcal, protein, carbs, fat })));
+  }
+
+  function rememberCustomFood(food) {
+    const others = state.customFoods.filter((f) => normalize(f.name) !== normalize(food.name));
+    state.customFoods = [...others, toCustomFood(food)].slice(-CONFIG.MAX_CUSTOM_FOODS);
+    saveCustomFoods();
+  }
+
+  function forgetCustomFood(name) {
+    state.customFoods = state.customFoods.filter((f) => f.name !== name);
+    saveCustomFoods();
+    if (state.selectedName === name) state.selectedName = null;
+    renderChips();
+    updateFormExtras();
+  }
+
+  // Lee los datos guardados con cuidado: podrían venir de una versión anterior.
+  function loadCustomFoods() {
+    const raw = store.get(STORAGE_KEYS.custom, []);
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((f) => f && typeof f.name === 'string' && f.name.trim())
+      .map(toCustomFood)
+      .slice(-CONFIG.MAX_CUSTOM_FOODS);
+  }
+
+  /* ===================================================================
+   * Formulario
+   * =================================================================== */
+  function readNumber(input, label) {
+    const raw = input.value.trim().replace(',', '.');
+    if (raw === '') return { error: `${label}: escribe un número (puede ser 0).` };
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0) return { error: `${label}: usa un número igual o mayor a 0.` };
+    return { value: n };
+  }
+
+  // Devuelve { entry, base } listo para guardar, o { error }.
+  function readForm() {
+    const name = el.name.value.replace(/\s+/g, ' ').trim();
+    if (!name) return { error: 'Escribe el nombre del alimento o elige uno de la lista.' };
+
+    const base = { name };
+    const entry = { name: state.qty === 1 ? name : `${name} ×${numberFmt.format(state.qty)}` };
+    for (const { key, label } of NUTRIENTS) {
+      const result = readNumber(el.inputs[key], label);
+      if (result.error) return { error: result.error };
+      base[key] = result.value;
+      entry[key] = round1(result.value * state.qty);
+      if (entry[key] > CONFIG.MAX_VALUE) {
+        return { error: `${label}: el máximo por registro es ${intFmt.format(CONFIG.MAX_VALUE)}.` };
+      }
+    }
+    return { entry, base };
+  }
+
+  function updateFormExtras() {
+    el.qty.textContent = numberFmt.format(state.qty);
+    el.qtyMinus.disabled = state.qty <= QTY_MIN;
+    el.qtyPlus.disabled = state.qty >= QTY_MAX;
+
+    const name = el.name.value.trim();
+    el.saveToListWrap.hidden = !name || Boolean(findFood(name));
+
+    const { entry } = readForm();
+    if (entry) {
+      el.preview.replaceChildren(
+        'Se guardará: ', h('strong', {}, `${numberFmt.format(entry.kcal)} kcal`),
+        `, ${macroText('proteína', entry.protein)}, ${macroText('carbohidratos', entry.carbs)}, ${macroText('grasas', entry.fat)}`,
+      );
+    } else {
+      el.preview.textContent = '';
+    }
+  }
+
+  function onSave(event) {
+    event.preventDefault();
+    if (state.busy) return;
+
+    const result = readForm();
+    if (result.error) { el.formError.textContent = result.error; return; }
+    el.formError.textContent = '';
+
+    const rememberFood = !el.saveToListWrap.hidden && el.saveToList.checked;
+    run(() => saveEntry(result, rememberFood), { errorTarget: el.formError });
+  }
+
+  async function saveEntry({ entry, base }, rememberFood) {
+    setBusy(el.saveBtn, true, 'Guardando…');
+    try {
+      const data = await api('add', { entry });
+      state.entries = data.entries;
+      state.loaded = true;
+      if (rememberFood) rememberCustomFood(base);
+      resetForm();
+      render();
+      toast(`Guardado: ${entry.name}`);
+    } finally {
+      setBusy(el.saveBtn, false);
+    }
+  }
+
+  /* ===================================================================
+   * Registros de hoy
+   * =================================================================== */
+  const pendingDelete = { id: null, timer: null };
+
+  function onDelete(entry) {
+    if (state.busy) return;
+
+    // Primer toque: pide confirmación. Segundo toque: borra.
+    clearTimeout(pendingDelete.timer);
+    if (pendingDelete.id !== entry.id) {
+      pendingDelete.id = entry.id;
+      renderEntries();
+      pendingDelete.timer = setTimeout(() => { pendingDelete.id = null; renderEntries(); }, 3000);
+      return;
+    }
+    pendingDelete.id = null;
+    renderEntries();
+    run(() => deleteEntry(entry));
+  }
+
+  async function deleteEntry(entry) {
+    const button = [...el.entries.querySelectorAll('.entry-delete')].find((b) => b.dataset.id === entry.id);
+    if (button) setBusy(button, true, 'Borrando…');
+    else state.busy = true;
+    try {
+      const data = await api('delete', { id: entry.id });
+      state.entries = data.entries;
+      toast(`Borrado: ${entry.name}`);
+    } finally {
+      state.busy = false;
+      renderSummary();
+      renderEntries();
+    }
+  }
+
+  async function loadToday() {
+    const data = await api('today');
+    state.entries = data.entries;
+    state.loaded = true;
+    render();
+  }
+
+  /* ===================================================================
+   * Render
+   * =================================================================== */
+  function totals(entries) {
+    return entries.reduce((t, e) => ({
+      kcal: t.kcal + e.kcal, protein: t.protein + e.protein,
+      carbs: t.carbs + e.carbs, fat: t.fat + (e.fat || 0),
+    }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+  }
+
+  function renderSummary() {
+    const t = totals(state.entries);
+    const goal = CONFIG.KCAL_GOAL;
+    const ratio = t.kcal / goal;
+    const left = Math.round(goal - t.kcal);
+    const status = ratio > 1 ? 'over' : ratio >= CONFIG.WARN_RATIO ? 'warn' : 'ok';
+
+    el.plate.dataset.status = status;
+    el.plate.setAttribute('aria-valuemax', goal);
+    el.plate.setAttribute('aria-valuenow', Math.round(t.kcal));
+    el.ring.style.strokeDashoffset = String(RING_LENGTH * (1 - Math.min(ratio, 1)));
+
+    el.kcalEaten.textContent = intFmt.format(t.kcal);
+    el.kcalGoal.textContent = intFmt.format(goal);
+
+    el.kcalStatus.dataset.status = status;
+    el.kcalStatus.textContent =
+      !state.loaded     ? 'Cargando tu día…' :
+      status === 'over' ? `Te pasaste por ${intFmt.format(-left)} kcal` :
+      left <= 0         ? 'Llegaste a tu meta de hoy' :
+      status === 'warn' ? `Ya casi: te quedan ${intFmt.format(left)} kcal` :
+                          `Te quedan ${intFmt.format(left)} kcal`;
+
+    el.proteinTotal.textContent = numberFmt.format(t.protein);
+    el.carbsTotal.textContent = numberFmt.format(t.carbs);
+    el.fatTotal.textContent = numberFmt.format(t.fat);
+
+    // Proteína y carbohidratos aportan ~4 kcal por gramo; grasas ~9.
+    const share = (kcalFromMacro) => t.kcal > 0
+      ? `${intFmt.format((kcalFromMacro / t.kcal) * 100)} % de tus kcal`
+      : 'Sin registros';
+    el.proteinShare.textContent = share(t.protein * 4);
+    el.carbsShare.textContent = share(t.carbs * 4);
+    el.fatShare.textContent = t.kcal > 0 ? share(t.fat * 9) : '';
+  }
+
+  function renderChips() {
+    const chip = (food, isCustom) => {
+      const button = h('button', {
+        type: 'button',
+        className: isCustom ? 'chip chip-custom' : 'chip',
+        'aria-pressed': String(state.selectedName === food.name),
+        onclick: () => selectFood(food),
+      },
+        h('span', { className: 'chip-emoji', 'aria-hidden': 'true' }, food.emoji),
+        h('span', { className: 'chip-name' }, food.name),
+        h('span', { className: 'chip-portion' }, food.portion),
+      );
+      if (!isCustom) return button;
+      return h('div', { className: 'chip-wrap' }, button,
+        h('button', {
+          type: 'button', className: 'chip-remove',
+          'aria-label': `Quitar ${food.name} de mis alimentos`,
+          onclick: () => forgetCustomFood(food.name),
+        }, '×'),
+      );
+    };
+
+    el.chips.replaceChildren(
+      ...FOODS.map((f) => chip(f, false)),
+      ...state.customFoods.map((f) => chip(f, true)),
+      h('button', { type: 'button', className: 'chip chip-other', onclick: startCustomFood },
+        h('span', { className: 'chip-emoji', 'aria-hidden': 'true' }, '＋'),
+        h('span', { className: 'chip-name' }, 'Otro'),
+        h('span', { className: 'chip-portion' }, 'Escribe el tuyo'),
+      ),
+    );
+  }
+
+  function renderEntries() {
+    const items = [...state.entries].reverse().map((e) => {
+      const confirming = pendingDelete.id === e.id;
+      return h('li', { className: 'entry' },
+        h('span', { className: 'entry-name' }, e.name),
+        h('span', { className: 'entry-kcal' }, `${intFmt.format(e.kcal)} kcal`),
+        h('span', { className: 'entry-meta' },
+          `${e.time}. ${macroText('Proteína', e.protein)}, ${macroText('carbohidratos', e.carbs)}, ${macroText('grasas', e.fat || 0)}`),
+        h('button', {
+          type: 'button', className: 'entry-delete',
+          dataset: { confirm: String(confirming), id: e.id },
+          'aria-label': confirming ? `Confirmar: borrar ${e.name}` : `Borrar ${e.name}`,
+          onclick: () => onDelete(e),
+        }, confirming ? '¿Borrar?' : 'Borrar'),
+      );
+    });
+    el.entries.replaceChildren(...items);
+    el.empty.hidden = items.length > 0 || !state.loaded;
+  }
+
+  function render() {
+    renderSummary();
+    renderChips();
+    renderEntries();
+    updateFormExtras();
+  }
+
+  /* ===================================================================
+   * Inicio
+   * =================================================================== */
+  function renderTodayLabel() {
+    const label = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+    el.todayLabel.textContent = label.charAt(0).toUpperCase() + label.slice(1);
+  }
+
+  function init() {
+    renderTodayLabel();
+    // El plato empieza vacío; al cargar el día se llena con una animación.
+    el.ring.style.strokeDasharray = String(RING_LENGTH);
+    el.ring.style.strokeDashoffset = String(RING_LENGTH);
+
+    state.customFoods = loadCustomFoods();
+    const savedCode = store.get(STORAGE_KEYS.code, '');
+    state.code = typeof savedCode === 'string' ? savedCode : '';
+    updateLockButton();
+    render();
+
+    el.form.addEventListener('submit', onSave);
+    el.form.addEventListener('input', (event) => {
+      if (event.target === el.name && state.selectedName && normalize(el.name.value) !== normalize(state.selectedName)) {
+        state.selectedName = null;
+        renderChips();
+      }
+      el.formError.textContent = '';
+      updateFormExtras();
+    });
+    el.qtyMinus.addEventListener('click', () => { state.qty = Math.max(QTY_MIN, state.qty - QTY_STEP); updateFormExtras(); });
+    el.qtyPlus.addEventListener('click', () => { state.qty = Math.min(QTY_MAX, state.qty + QTY_STEP); updateFormExtras(); });
+
+    el.codeForm.addEventListener('submit', onCodeSubmit);
+    el.codeCancel.addEventListener('click', () => el.codeDialog.close());
+    el.codeDialog.addEventListener('close', onCodeDialogClose);
+    el.lockBtn.addEventListener('click', () => {
+      forgetCode();
+      toast('Bloqueado: se pedirá el código para guardar.');
+    });
+
+    if (!isApiConfigured()) {
+      el.banner.textContent = 'Falta configurar la URL del Web App en index.html (CONFIG.API_URL).';
+      el.kcalStatus.textContent = '';
+      el.saveBtn.disabled = true;
+      return;
+    }
+
+    // Ver el día no pide código (salvo que PUBLIC_READ sea false en Código.gs).
+    run(loadToday, { needsCode: false, errorTarget: el.kcalStatus });
+
+    // Al volver a la app (p. ej. al día siguiente) se actualiza el resumen.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && !state.busy && !el.codeDialog.open) {
+        renderTodayLabel();
+        run(loadToday, { needsCode: false, quiet: true });
+      }
+    });
+  }
+
+  init();
+  </script>
+</body>
+</html>
