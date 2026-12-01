@@ -212,7 +212,6 @@
     .add { margin-bottom: 32px; }
 
     .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
-    .chip-wrap { position: relative; }
     .chip {
       width: 100%;
       min-height: 96px;
@@ -232,25 +231,11 @@
     .chip-emoji { font-size: 28px; line-height: 1.1; }
     .chip-name { font-weight: 700; font-size: 14px; line-height: 1.2; }
     .chip-portion { font-size: 12px; color: var(--ink-soft); line-height: 1.2; }
-    .chip-custom { background: var(--pink-tint); }
-    .chip-custom[aria-pressed="true"] { border-color: var(--pink); background: #fbe0ec; }
     .chip-other { background: var(--paper); border: 2px dashed var(--lilac); }
-    .chip-remove {
-      position: absolute;
-      top: -6px;
-      right: -6px;
-      width: 28px;
-      height: 28px;
-      border: 2px solid var(--paper);
-      border-radius: 50%;
-      background: var(--pink);
-      color: var(--pink-deep);
-      font-weight: 700;
-      font-size: 16px;
-      line-height: 1;
-    }
+    .chips-note { grid-column: 1 / -1; font-size: 15px; color: var(--ink-soft); padding: 6px 2px; }
 
     .form { display: grid; gap: 14px; }
+    .new-food { display: grid; gap: 10px; padding: 14px 16px; border-radius: 18px; background: var(--pink-tint); }
     .per-portion { display: grid; gap: 8px; }
     .per-portion .muted { font-size: 14px; }
     .macro-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -351,7 +336,7 @@
           </svg>
           <div class="plate-center">
             <span class="kcal-big" id="kcal-eaten">0</span>
-            <span class="muted">de <span id="kcal-goal">1,600</span> kcal</span>
+            <span class="muted">de <span id="kcal-goal">—</span> kcal</span>
           </div>
         </div>
         <p class="status" id="kcal-status" aria-live="polite"></p>
@@ -412,9 +397,12 @@
             </div>
           </div>
 
-          <label class="check" id="save-to-list-wrap" hidden>
-            <input type="checkbox" id="save-to-list" checked> Añadir a mis alimentos
-          </label>
+          <div class="new-food" id="new-food" hidden>
+            <label class="check"><input type="checkbox" id="save-food" checked> Añadir a mis alimentos</label>
+            <label class="field" id="portion-field">Porción
+              <input id="f-portion" type="text" maxlength="30" autocomplete="off" placeholder="Ej. 1 taza">
+            </label>
+          </div>
 
           <p class="preview" id="preview" aria-live="polite"></p>
           <p class="error" id="form-error" role="alert"></p>
@@ -452,37 +440,23 @@
 
   /* ===================================================================
    * CONFIGURACIÓN — lo único que necesitas editar
+   * Los alimentos y la meta diaria se editan en el Google Sheet.
    * =================================================================== */
   const CONFIG = {
     // Pega aquí la URL de tu Web App (termina en /exec)
     API_URL: 'https://script.google.com/macros/s/AKfycby1pODOhuANfR8yU_8HKbxLMlqHlRpD7bmGNbz-2gwI7E11u8cLlojfKMlSPHo_yV4GWQ/exec',
-    KCAL_GOAL: 1600,
-    WARN_RATIO: 0.85,       // a partir del 85 % de la meta el plato se pone durazno
-    MAX_CUSTOM_FOODS: 12,
-    MAX_VALUE: 5000,        // debe coincidir con MAX_VALUE en Código.gs
+    WARN_RATIO: 0.85,   // a partir del 85 % de la meta el plato se pone durazno
+    MAX_VALUE: 5000,    // deben coincidir con Código.gs
+    MAX_QTY: 50,
   };
-
-  // Valores aproximados por porción. Ajústalos a tus marcas si quieres.
-  const FOODS = [
-    { emoji: '🥚', name: 'Huevo',            portion: '1 pieza',    kcal: 72,  protein: 6.3,  carbs: 0.4, fat: 4.8 },
-    { emoji: '🥕', name: 'Zanahoria',        portion: '1 mediana',  kcal: 25,  protein: 0.6,  carbs: 6,   fat: 0.1 },
-    { emoji: '🍞', name: 'Pan de caja',      portion: '1 rebanada', kcal: 70,  protein: 2.5,  carbs: 13,  fat: 0.9 },
-    { emoji: '🥣', name: 'Yogurt natural',   portion: '150 g',      kcal: 92,  protein: 5.2,  carbs: 7,   fat: 4.9 },
-    { emoji: '🍎', name: 'Manzana',          portion: '1 mediana',  kcal: 95,  protein: 0.5,  carbs: 25,  fat: 0.3 },
-    { emoji: '🍌', name: 'Plátano',          portion: '1 mediano',  kcal: 105, protein: 1.3,  carbs: 27,  fat: 0.4 },
-    { emoji: '🍚', name: 'Arroz cocido',     portion: '1 taza',     kcal: 205, protein: 4.3,  carbs: 45,  fat: 0.4 },
-    { emoji: '🥢', name: 'Tofu firme',       portion: '100 g',      kcal: 144, protein: 17.3, carbs: 2.8, fat: 8.7 },
-    { emoji: '🫘', name: 'Proteína de soya', portion: '30 g seca',  kcal: 100, protein: 15,   carbs: 9,   fat: 0.5 },
-    { emoji: '🥛', name: 'Leche de soya',    portion: '1 taza',     kcal: 80,  protein: 7,    carbs: 4,   fat: 4 },
-  ];
 
   /* ===================================================================
    * Estado y utilidades
    * =================================================================== */
-  const STORAGE_KEYS = { code: 'foodtracker.code', custom: 'foodtracker.customFoods' };
+  const STORAGE_KEYS = { code: 'foodtracker.code', foods: 'foodtracker.foodsCache' };
   const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const RING_LENGTH = 2 * Math.PI * 88;
-  const QTY_STEP = 0.5, QTY_MIN = 0.5, QTY_MAX = 20;
+  const QTY_STEP = 0.5, QTY_MIN = 0.5;
   // Campos numéricos del formulario, en el orden en que se validan.
   const NUTRIENTS = [
     { key: 'kcal', label: 'Calorías' },
@@ -493,13 +467,14 @@
 
   const state = {
     code: '',
-    entries: [],
+    goal: null,       // viene de la pestaña Resumen
+    foods: [],        // viene de la pestaña Alimentos
+    entries: [],      // registros de hoy (pestaña Registros)
     loaded: false,
-    customFoods: [],
     selectedName: null,
     qty: 1,
     busy: false,
-    pending: null,   // acción en espera mientras se pide el código
+    pending: null,    // acción en espera mientras se pide el código
   };
 
   const $ = (id) => document.getElementById(id);
@@ -513,7 +488,7 @@
     chips: $('chips'), form: $('food-form'), name: $('f-name'),
     inputs: { kcal: $('f-kcal'), protein: $('f-protein'), carbs: $('f-carbs'), fat: $('f-fat') },
     qty: $('qty'), qtyMinus: $('qty-minus'), qtyPlus: $('qty-plus'),
-    saveToListWrap: $('save-to-list-wrap'), saveToList: $('save-to-list'),
+    newFood: $('new-food'), saveFood: $('save-food'), portionField: $('portion-field'), portion: $('f-portion'),
     preview: $('preview'), formError: $('form-error'), saveBtn: $('save-btn'),
     entries: $('entries'), empty: $('empty'), toast: $('toast'),
     codeDialog: $('code-dialog'), codeForm: $('code-form'), codeInput: $('code-input'),
@@ -525,7 +500,8 @@
   const round1 = (n) => Math.round(n * 10) / 10;
   const normalize = (s) => s.trim().toLocaleLowerCase('es');
   // Espacios que no se cortan: "grasas 4.8 g" nunca se parte en dos líneas.
-  const macroText = (label, grams) => `${label}\u00A0${numberFmt.format(grams)}\u00A0g`;
+  const macroText = (label, grams) => `${label} ${numberFmt.format(grams)} g`;
+  const withQty = (name, qty) => (qty === 1 ? name : `${name} ×${numberFmt.format(qty)}`);
 
   // localStorage puede fallar (modo privado, etc.): nunca debe romper la app.
   const store = {
@@ -594,6 +570,15 @@
 
     if (!data.ok) throw new ApiError(data.error || 'No se pudo completar la acción.', data.code);
     return data;
+  }
+
+  // Todas las respuestas traen el día completo desde el Sheet.
+  function applyDay(data) {
+    state.goal = data.goal;
+    state.foods = Array.isArray(data.foods) ? data.foods : [];
+    state.entries = Array.isArray(data.entries) ? data.entries : [];
+    state.loaded = true;
+    store.set(STORAGE_KEYS.foods, state.foods);
   }
 
   /* ===================================================================
@@ -680,15 +665,11 @@
   }
 
   /* ===================================================================
-   * Lista de alimentos
+   * Alimentos (pestaña "Alimentos" del Sheet)
    * =================================================================== */
-  function allFoods() {
-    return [...FOODS, ...state.customFoods];
-  }
-
   function findFood(name) {
     const key = normalize(name);
-    return allFoods().find((f) => normalize(f.name) === key) || null;
+    return state.foods.find((f) => normalize(f.name) === key) || null;
   }
 
   function selectFood(food) {
@@ -708,51 +689,26 @@
     state.selectedName = null;
     state.qty = 1;
     el.form.reset();
-    el.saveToList.checked = true;
+    el.saveFood.checked = true;
     el.formError.textContent = '';
     renderChips();
     updateFormExtras();
   }
 
-  function startCustomFood() {
+  function startNewFood() {
     resetForm();
     el.name.focus();
   }
 
-  function toCustomFood(f) {
-    return {
-      emoji: '🌸', name: String(f.name).slice(0, 50), portion: 'Mi porción',
-      kcal: Number(f.kcal) || 0, protein: Number(f.protein) || 0,
-      carbs: Number(f.carbs) || 0, fat: Number(f.fat) || 0,
-    };
-  }
-
-  function saveCustomFoods() {
-    store.set(STORAGE_KEYS.custom, state.customFoods.map(({ name, kcal, protein, carbs, fat }) => ({ name, kcal, protein, carbs, fat })));
-  }
-
-  function rememberCustomFood(food) {
-    const others = state.customFoods.filter((f) => normalize(f.name) !== normalize(food.name));
-    state.customFoods = [...others, toCustomFood(food)].slice(-CONFIG.MAX_CUSTOM_FOODS);
-    saveCustomFoods();
-  }
-
-  function forgetCustomFood(name) {
-    state.customFoods = state.customFoods.filter((f) => f.name !== name);
-    saveCustomFoods();
-    if (state.selectedName === name) state.selectedName = null;
-    renderChips();
-    updateFormExtras();
-  }
-
-  // Lee los datos guardados con cuidado: podrían venir de una versión anterior.
-  function loadCustomFoods() {
-    const raw = store.get(STORAGE_KEYS.custom, []);
+  // Lista guardada de la última visita: los botones aparecen al instante
+  // mientras llega la versión actual del Sheet.
+  function loadCachedFoods() {
+    const raw = store.get(STORAGE_KEYS.foods, []);
     if (!Array.isArray(raw)) return [];
-    return raw
-      .filter((f) => f && typeof f.name === 'string' && f.name.trim())
-      .map(toCustomFood)
-      .slice(-CONFIG.MAX_CUSTOM_FOODS);
+    return raw.filter((f) => f && typeof f.name === 'string' && f.name.trim()).map((f) => ({
+      emoji: String(f.emoji || '🍽️'), name: f.name, portion: String(f.portion || '1 porción'),
+      kcal: Number(f.kcal) || 0, protein: Number(f.protein) || 0, carbs: Number(f.carbs) || 0, fat: Number(f.fat) || 0,
+    }));
   }
 
   /* ===================================================================
@@ -763,41 +719,44 @@
     if (raw === '') return { error: `${label}: escribe un número (puede ser 0).` };
     const n = Number(raw);
     if (!Number.isFinite(n) || n < 0) return { error: `${label}: usa un número igual o mayor a 0.` };
+    if (n > CONFIG.MAX_VALUE) return { error: `${label}: usa un valor de hasta ${intFmt.format(CONFIG.MAX_VALUE)}.` };
     return { value: n };
   }
 
-  // Devuelve { entry, base } listo para guardar, o { error }.
+  // Devuelve { entry, totals } o { error }. entry lleva valores POR PORCIÓN;
+  // el servidor multiplica por las porciones al guardar.
   function readForm() {
     const name = el.name.value.replace(/\s+/g, ' ').trim();
     if (!name) return { error: 'Escribe el nombre del alimento o elige uno de la lista.' };
 
-    const base = { name };
-    const entry = { name: state.qty === 1 ? name : `${name} ×${numberFmt.format(state.qty)}` };
+    const entry = { name, qty: state.qty };
+    const totals = {};
     for (const { key, label } of NUTRIENTS) {
       const result = readNumber(el.inputs[key], label);
       if (result.error) return { error: result.error };
-      base[key] = result.value;
-      entry[key] = round1(result.value * state.qty);
-      if (entry[key] > CONFIG.MAX_VALUE) {
+      entry[key] = result.value;
+      totals[key] = round1(result.value * state.qty);
+      if (totals[key] > CONFIG.MAX_VALUE) {
         return { error: `${label}: el máximo por registro es ${intFmt.format(CONFIG.MAX_VALUE)}.` };
       }
     }
-    return { entry, base };
+    return { entry, totals };
   }
 
   function updateFormExtras() {
     el.qty.textContent = numberFmt.format(state.qty);
     el.qtyMinus.disabled = state.qty <= QTY_MIN;
-    el.qtyPlus.disabled = state.qty >= QTY_MAX;
+    el.qtyPlus.disabled = state.qty >= CONFIG.MAX_QTY;
 
     const name = el.name.value.trim();
-    el.saveToListWrap.hidden = !name || Boolean(findFood(name));
+    el.newFood.hidden = !name || Boolean(findFood(name));
+    el.portionField.hidden = !el.saveFood.checked;
 
-    const { entry } = readForm();
-    if (entry) {
+    const { totals } = readForm();
+    if (totals) {
       el.preview.replaceChildren(
-        'Se guardará: ', h('strong', {}, `${numberFmt.format(entry.kcal)} kcal`),
-        `, ${macroText('proteína', entry.protein)}, ${macroText('carbohidratos', entry.carbs)}, ${macroText('grasas', entry.fat)}`,
+        'Se guardará: ', h('strong', {}, `${numberFmt.format(totals.kcal)} kcal`),
+        `, ${macroText('proteína', totals.protein)}, ${macroText('carbohidratos', totals.carbs)}, ${macroText('grasas', totals.fat)}`,
       );
     } else {
       el.preview.textContent = '';
@@ -812,20 +771,18 @@
     if (result.error) { el.formError.textContent = result.error; return; }
     el.formError.textContent = '';
 
-    const rememberFood = !el.saveToListWrap.hidden && el.saveToList.checked;
-    run(() => saveEntry(result, rememberFood), { errorTarget: el.formError });
+    const saveFood = !el.newFood.hidden && el.saveFood.checked;
+    if (saveFood) result.entry.portion = el.portion.value.trim();
+    run(() => saveEntry(result.entry, saveFood), { errorTarget: el.formError });
   }
 
-  async function saveEntry({ entry, base }, rememberFood) {
+  async function saveEntry(entry, saveFood) {
     setBusy(el.saveBtn, true, 'Guardando…');
     try {
-      const data = await api('add', { entry });
-      state.entries = data.entries;
-      state.loaded = true;
-      if (rememberFood) rememberCustomFood(base);
+      applyDay(await api('add', { entry, saveFood }));
       resetForm();
       render();
-      toast(`Guardado: ${entry.name}`);
+      toast(saveFood ? `Guardado y añadido a tus alimentos: ${entry.name}` : `Guardado: ${withQty(entry.name, entry.qty)}`);
     } finally {
       setBusy(el.saveBtn, false);
     }
@@ -857,20 +814,16 @@
     if (button) setBusy(button, true, 'Borrando…');
     else state.busy = true;
     try {
-      const data = await api('delete', { id: entry.id });
-      state.entries = data.entries;
-      toast(`Borrado: ${entry.name}`);
+      applyDay(await api('delete', { id: entry.id }));
+      toast(`Borrado: ${withQty(entry.name, entry.qty)}`);
     } finally {
       state.busy = false;
-      renderSummary();
-      renderEntries();
+      render();
     }
   }
 
-  async function loadToday() {
-    const data = await api('today');
-    state.entries = data.entries;
-    state.loaded = true;
+  async function loadDay() {
+    applyDay(await api('today'));
     render();
   }
 
@@ -879,25 +832,24 @@
    * =================================================================== */
   function totals(entries) {
     return entries.reduce((t, e) => ({
-      kcal: t.kcal + e.kcal, protein: t.protein + e.protein,
-      carbs: t.carbs + e.carbs, fat: t.fat + (e.fat || 0),
+      kcal: t.kcal + e.kcal, protein: t.protein + e.protein, carbs: t.carbs + e.carbs, fat: t.fat + e.fat,
     }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
   }
 
   function renderSummary() {
     const t = totals(state.entries);
-    const goal = CONFIG.KCAL_GOAL;
-    const ratio = t.kcal / goal;
-    const left = Math.round(goal - t.kcal);
+    const goal = state.goal;
+    const ratio = goal ? t.kcal / goal : 0;
+    const left = goal ? Math.round(goal - t.kcal) : 0;
     const status = ratio > 1 ? 'over' : ratio >= CONFIG.WARN_RATIO ? 'warn' : 'ok';
 
     el.plate.dataset.status = status;
-    el.plate.setAttribute('aria-valuemax', goal);
+    if (goal) el.plate.setAttribute('aria-valuemax', goal);
     el.plate.setAttribute('aria-valuenow', Math.round(t.kcal));
     el.ring.style.strokeDashoffset = String(RING_LENGTH * (1 - Math.min(ratio, 1)));
 
     el.kcalEaten.textContent = intFmt.format(t.kcal);
-    el.kcalGoal.textContent = intFmt.format(goal);
+    el.kcalGoal.textContent = goal ? intFmt.format(goal) : '—';
 
     el.kcalStatus.dataset.status = status;
     el.kcalStatus.textContent =
@@ -921,31 +873,24 @@
   }
 
   function renderChips() {
-    const chip = (food, isCustom) => {
-      const button = h('button', {
-        type: 'button',
-        className: isCustom ? 'chip chip-custom' : 'chip',
-        'aria-pressed': String(state.selectedName === food.name),
-        onclick: () => selectFood(food),
-      },
-        h('span', { className: 'chip-emoji', 'aria-hidden': 'true' }, food.emoji),
-        h('span', { className: 'chip-name' }, food.name),
-        h('span', { className: 'chip-portion' }, food.portion),
-      );
-      if (!isCustom) return button;
-      return h('div', { className: 'chip-wrap' }, button,
-        h('button', {
-          type: 'button', className: 'chip-remove',
-          'aria-label': `Quitar ${food.name} de mis alimentos`,
-          onclick: () => forgetCustomFood(food.name),
-        }, '×'),
-      );
-    };
+    const chips = state.foods.map((food) => h('button', {
+      type: 'button',
+      className: 'chip',
+      'aria-pressed': String(state.selectedName === food.name),
+      onclick: () => selectFood(food),
+    },
+      h('span', { className: 'chip-emoji', 'aria-hidden': 'true' }, food.emoji),
+      h('span', { className: 'chip-name' }, food.name),
+      h('span', { className: 'chip-portion' }, food.portion),
+    ));
+
+    const note = state.foods.length ? [] : [h('p', { className: 'chips-note' },
+      state.loaded ? 'Tu pestaña "Alimentos" está vacía. Agrega filas en el Sheet o usa "Otro".' : 'Cargando tus alimentos…')];
 
     el.chips.replaceChildren(
-      ...FOODS.map((f) => chip(f, false)),
-      ...state.customFoods.map((f) => chip(f, true)),
-      h('button', { type: 'button', className: 'chip chip-other', onclick: startCustomFood },
+      ...note,
+      ...chips,
+      h('button', { type: 'button', className: 'chip chip-other', onclick: startNewFood },
         h('span', { className: 'chip-emoji', 'aria-hidden': 'true' }, '＋'),
         h('span', { className: 'chip-name' }, 'Otro'),
         h('span', { className: 'chip-portion' }, 'Escribe el tuyo'),
@@ -956,17 +901,19 @@
   function renderEntries() {
     const items = [...state.entries].reverse().map((e) => {
       const confirming = pendingDelete.id === e.id;
+      const meta = [e.time, macroText('Proteína', e.protein), macroText('carbohidratos', e.carbs), macroText('grasas', e.fat)]
+        .filter(Boolean).join(', ');
       return h('li', { className: 'entry' },
-        h('span', { className: 'entry-name' }, e.name),
+        h('span', { className: 'entry-name' }, withQty(e.name, e.qty)),
         h('span', { className: 'entry-kcal' }, `${intFmt.format(e.kcal)} kcal`),
-        h('span', { className: 'entry-meta' },
-          `${e.time}. ${macroText('Proteína', e.protein)}, ${macroText('carbohidratos', e.carbs)}, ${macroText('grasas', e.fat || 0)}`),
-        h('button', {
+        h('span', { className: 'entry-meta' }, meta),
+        // Las filas escritas a mano en el Sheet no tienen ID: se borran desde el Sheet.
+        e.id ? h('button', {
           type: 'button', className: 'entry-delete',
           dataset: { confirm: String(confirming), id: e.id },
           'aria-label': confirming ? `Confirmar: borrar ${e.name}` : `Borrar ${e.name}`,
           onclick: () => onDelete(e),
-        }, confirming ? '¿Borrar?' : 'Borrar'),
+        }, confirming ? '¿Borrar?' : 'Borrar') : h('span'),
       );
     });
     el.entries.replaceChildren(...items);
@@ -994,7 +941,7 @@
     el.ring.style.strokeDasharray = String(RING_LENGTH);
     el.ring.style.strokeDashoffset = String(RING_LENGTH);
 
-    state.customFoods = loadCustomFoods();
+    state.foods = loadCachedFoods();
     const savedCode = store.get(STORAGE_KEYS.code, '');
     state.code = typeof savedCode === 'string' ? savedCode : '';
     updateLockButton();
@@ -1010,7 +957,7 @@
       updateFormExtras();
     });
     el.qtyMinus.addEventListener('click', () => { state.qty = Math.max(QTY_MIN, state.qty - QTY_STEP); updateFormExtras(); });
-    el.qtyPlus.addEventListener('click', () => { state.qty = Math.min(QTY_MAX, state.qty + QTY_STEP); updateFormExtras(); });
+    el.qtyPlus.addEventListener('click', () => { state.qty = Math.min(CONFIG.MAX_QTY, state.qty + QTY_STEP); updateFormExtras(); });
 
     el.codeForm.addEventListener('submit', onCodeSubmit);
     el.codeCancel.addEventListener('click', () => el.codeDialog.close());
@@ -1028,13 +975,13 @@
     }
 
     // Ver el día no pide código (salvo que PUBLIC_READ sea false en Código.gs).
-    run(loadToday, { needsCode: false, errorTarget: el.kcalStatus });
+    run(loadDay, { needsCode: false, errorTarget: el.kcalStatus });
 
-    // Al volver a la app (p. ej. al día siguiente) se actualiza el resumen.
+    // Al volver a la app (p. ej. al día siguiente o después de editar el Sheet) se actualiza todo.
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && !state.busy && !el.codeDialog.open) {
         renderTodayLabel();
-        run(loadToday, { needsCode: false, quiet: true });
+        run(loadDay, { needsCode: false, quiet: true });
       }
     });
   }
